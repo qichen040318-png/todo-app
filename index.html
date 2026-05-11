@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待办事项</title>
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --card-bg: #fff;
+    --text: #1a1a2e;
+    --text-secondary: #888;
+    --border: #e0e0e0;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+    --shadow-lg: 0 4px 24px rgba(0,0,0,0.12);
+    --radius: 12px;
+    --transition: 0.2s ease;
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a;
+    --card-bg: #1e293b;
+    --text: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --border: #334155;
+    --shadow: 0 1px 3px rgba(0,0,0,0.3);
+    --shadow-lg: 0 4px 24px rgba(0,0,0,0.5);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+    transition: background var(--transition), color var(--transition);
+  }
+  .app {
+    width: 100%;
+    max-width: 540px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+  .icon-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Stats */
+  .stats { display: flex; gap: 10px; }
+  .stat-card {
+    flex: 1;
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    text-align: center;
+    box-shadow: var(--shadow);
+    transition: all var(--transition);
+  }
+  .stat-card .num { font-size: 24px; font-weight: 700; color: var(--primary); }
+  .stat-card .label { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* Input */
+  .input-group {
+    display: flex;
+    gap: 8px;
+    background: var(--card-bg);
+    padding: 8px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .input-group input {
+    flex: 1;
+    border: none;
+    outline: none;
+    padding: 10px 12px;
+    font-size: 15px;
+    background: transparent;
+    color: var(--text);
+  }
+  .input-group input::placeholder { color: var(--text-secondary); }
+  .input-group button {
+    padding: 10px 20px;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background var(--transition);
+  }
+  .input-group button:hover { background: var(--primary-hover); }
+
+  /* Priority selector in input */
+  .priority-select {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  /* Filters */
+  .filters { display: flex; gap: 6px; }
+  .filter-btn {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card-bg);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all var(--transition);
+  }
+  .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .filter-btn:hover:not(.active) { border-color: var(--primary); color: var(--primary); }
+
+  /* Todo List */
+  .todo-list { display: flex; flex-direction: column; gap: 6px; }
+  .empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-secondary);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; }
+
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    border-left: 4px solid transparent;
+    box-shadow: var(--shadow);
+    transition: all var(--transition);
+    animation: slideIn 0.25s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .todo-item:hover { box-shadow: var(--shadow-lg); }
+  .todo-item.completed .todo-text { text-decoration: line-through; color: var(--text-secondary); }
+  .todo-item.dragging { opacity: 0.5; }
+
+  /* Priority left border */
+  .todo-item.priority-high { border-left-color: #ef4444; }
+  .todo-item.priority-medium { border-left-color: #f59e0b; }
+  .todo-item.priority-low { border-left-color: #10b981; }
+
+  .checkbox {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition);
+  }
+  .checkbox:hover { border-color: var(--success); }
+  .checkbox.checked { background: var(--success); border-color: var(--success); }
+  .checkbox.checked::after { content: '✓'; color: #fff; font-size: 12px; font-weight: 700; }
+
+  .todo-text { flex: 1; font-size: 15px; word-break: break-word; cursor: pointer; }
+  .todo-item.editing .todo-text { display: none; }
+  .edit-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 15px;
+    padding: 4px 0;
+    background: transparent;
+    color: var(--text);
+    display: none;
+    border-bottom: 2px solid var(--primary);
+  }
+  .todo-item.editing .edit-input { display: block; }
+
+  /* Priority badge */
+  .priority-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 20px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .priority-badge.high { background: #fef2f2; color: #dc2626; }
+  .priority-badge.medium { background: #fffbeb; color: #d97706; }
+  .priority-badge.low { background: #ecfdf5; color: #059669; }
+  [data-theme="dark"] .priority-badge.high { background: #3b1a1a; }
+  [data-theme="dark"] .priority-badge.medium { background: #3b2f0a; }
+  [data-theme="dark"] .priority-badge.low { background: #0a2e1f; }
+
+  .todo-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+  .todo-item:hover .todo-actions { opacity: 1; }
+  .todo-actions button {
+    width: 30px; height: 30px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--text-secondary);
+    transition: all var(--transition);
+  }
+  .todo-actions button:hover { background: var(--bg); }
+  .todo-actions .del-btn:hover { color: var(--danger); background: #fef2f2; }
+
+  .priority-label {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+  .priority-label.high {
+    background: #fef2f2;
+    color: #ef4444;
+  }
+  .priority-label.medium {
+    background: #fffbeb;
+    color: #f59e0b;
+  }
+  .priority-label.low {
+    background: #ecfdf5;
+    color: #10b981;
+  }
+  [data-theme="dark"] .priority-label.high { background: #3b1a1a; }
+  [data-theme="dark"] .priority-label.medium { background: #3b2f0a; }
+  [data-theme="dark"] .priority-label.low { background: #0a2e1f; }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 0 4px;
+  }
+  .footer button {
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: all var(--transition);
+  }
+  .footer button:hover { background: #fef2f2; }
+
+  @media (max-width: 480px) {
+    body { padding: 20px 8px; }
+    .header h1 { font-size: 22px; }
+    .todo-actions { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>待办事项</h1>
+    <button class="icon-btn" id="themeToggle" title="切换主题">🌓</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="num" id="totalCount">0</div>
+      <div class="label">全部</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="activeCount">0</div>
+      <div class="label">待完成</div>
+    </div>
+    <div class="stat-card">
+      <div class="num" id="doneCount">0</div>
+      <div class="label">已完成</div>
+    </div>
+  </div>
+
+  <div class="input-group">
+    <input type="text" id="todoInput" placeholder="添加新的待办事项..." autocomplete="off">
+    <select id="prioritySelect" class="priority-select">
+      <option value="high">🔴 高</option>
+      <option value="medium" selected>🟡 中</option>
+      <option value="low">🟢 低</option>
+    </select>
+    <button id="addBtn">添加</button>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all">全部</button>
+    <button class="filter-btn" data-filter="active">待完成</button>
+    <button class="filter-btn" data-filter="completed">已完成</button>
+  </div>
+
+  <div class="todo-list" id="todoList"></div>
+
+  <div class="footer" id="footer" style="display:none;">
+    <span id="itemsLeft"></span>
+    <button id="clearCompleted">清除已完成</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'my-todo-app-data';
+  const THEME_KEY = 'my-todo-theme';
+
+  let todos = [];
+  let filter = 'all';
+
+  // --- Storage ---
+  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); }
+  function load() {
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) todos = JSON.parse(raw); } catch (e) { todos = []; }
+  }
+  function loadTheme() {
+    const theme = localStorage.getItem(THEME_KEY) || 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  // --- DOM refs ---
+  const $list = document.getElementById('todoList');
+  const $input = document.getElementById('todoInput');
+  const $prioritySelect = document.getElementById('prioritySelect');
+  const $addBtn = document.getElementById('addBtn');
+  const $footer = document.getElementById('footer');
+  const $itemsLeft = document.getElementById('itemsLeft');
+  const $clearCompleted = document.getElementById('clearCompleted');
+  const $totalCount = document.getElementById('totalCount');
+  const $activeCount = document.getElementById('activeCount');
+  const $doneCount = document.getElementById('doneCount');
+  const $themeToggle = document.getElementById('themeToggle');
+
+  // --- Render ---
+  function getFiltered() {
+    if (filter === 'active') return todos.filter(t => !t.done);
+    if (filter === 'completed') return todos.filter(t => t.done);
+    return todos;
+  }
+
+  function updateStats() {
+    const total = todos.length;
+    const done = todos.filter(t => t.done).length;
+    const active = total - done;
+    $totalCount.textContent = total;
+    $activeCount.textContent = active;
+    $doneCount.textContent = done;
+    $footer.style.display = total > 0 ? 'flex' : 'none';
+    $itemsLeft.textContent = active === 0 ? '全部完成' : `${active} 项待完成`;
+  }
+
+  function priorityLabel(p) {
+    const map = { high: '高', medium: '中', low: '低' };
+    return map[p] || '低';
+  }
+
+  function render() {
+    const filtered = getFiltered();
+    if (filtered.length === 0) {
+      const msgs = {
+        all: ['📝', '还没有待办事项，添加一个吧'],
+        active: ['✅', '所有事项已完成'],
+        completed: ['📋', '还没有已完成的事项']
+      };
+      const [icon, msg] = msgs[filter] || msgs.all;
+      $list.innerHTML = `<div class="empty-state"><div class="icon">${icon}</div><p>${msg}</p></div>`;
+    } else {
+      $list.innerHTML = filtered.map(t => {
+        const origIdx = todos.indexOf(t);
+        const p = t.priority || 'low';
+        return `
+          <div class="todo-item priority-${p}${t.done ? ' completed' : ''}${t.editing ? ' editing' : ''}"
+               draggable="true" data-index="${origIdx}">
+            <div class="checkbox${t.done ? ' checked' : ''}" data-action="toggle" data-index="${origIdx}"></div>
+            <span class="todo-text" data-action="edit" data-index="${origIdx}">${escapeHtml(t.text)}</span>
+            <input class="edit-input" data-action="save-edit" data-index="${origIdx}" value="${escapeAttr(t.text)}">
+            <span class="priority-badge ${p}">${priorityLabel(p)}</span>
+            <span class="priority-label ${p}" style="cursor:pointer;flex-shrink:0;font-size:11px;padding:2px 8px;border-radius:10px;" data-action="cycle-priority" data-index="${origIdx}" title="点击切换优先级：高 → 中 → 低">
+              ${priorityLabel(p)}
+            </span>
+            <div class="todo-actions">
+              <button data-action="edit" data-index="${origIdx}" title="编辑">✎</button>
+              <button data-action="delete" data-index="${origIdx}" class="del-btn" title="删除">✕</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+    updateStats();
+  }
+
+  function escapeHtml(s) {
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+    return s.replace(/[&<>"]/g, c => map[c]);
+  }
+  function escapeAttr(s) {
+    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // --- Actions ---
+  function addTodo() {
+    const text = $input.value.trim();
+    if (!text) return;
+    const priority = $prioritySelect.value;
+    todos.unshift({ id: Date.now(), text, done: false, priority, editing: false });
+    $input.value = '';
+    save();
+    render();
+  }
+
+  function toggleTodo(idx) { todos[idx].done = !todos[idx].done; save(); render(); }
+  function deleteTodo(idx) { todos.splice(idx, 1); save(); render(); }
+  function clearCompleted() { todos = todos.filter(t => !t.done); save(); render(); }
+
+  function startEdit(idx) {
+    todos.forEach(t => t.editing = false);
+    todos[idx].editing = true;
+    render();
+    const input = $list.querySelector('.edit-input');
+    if (input) { input.focus(); input.select(); }
+  }
+
+  function saveEdit(idx, newText) {
+    const text = newText.trim();
+    if (text) todos[idx].text = text;
+    todos[idx].editing = false;
+    save();
+    render();
+  }
+
+  function cyclePriority(idx) {
+    const order = ['low', 'medium', 'high'];
+    const cur = order.indexOf(todos[idx].priority || 'low');
+    todos[idx].priority = order[(cur + 1) % 3];
+    save();
+    render();
+  }
+
+  function moveTodo(fromIdx, toIdx) {
+    const [item] = todos.splice(fromIdx, 1);
+    todos.splice(toIdx, 0, item);
+    save();
+    render();
+  }
+
+  // --- Events ---
+  $addBtn.addEventListener('click', addTodo);
+  $input.addEventListener('keydown', e => { if (e.key === 'Enter') addTodo(); });
+  $clearCompleted.addEventListener('click', clearCompleted);
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      filter = btn.dataset.filter;
+      render();
+    });
+  });
+
+  $list.addEventListener('click', e => {
+    const action = e.target.dataset.action;
+    const idx = parseInt(e.target.dataset.index);
+    if (isNaN(idx)) return;
+    switch (action) {
+      case 'toggle': toggleTodo(idx); break;
+      case 'delete': deleteTodo(idx); break;
+      case 'edit': startEdit(idx); break;
+      case 'cycle-priority': cyclePriority(idx); break;
+    }
+  });
+
+  $list.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.dataset.action === 'save-edit') {
+      saveEdit(parseInt(e.target.dataset.index), e.target.value);
+    }
+    if (e.key === 'Escape' && e.target.dataset.action === 'save-edit') {
+      const idx = parseInt(e.target.dataset.index);
+      todos[idx].editing = false;
+      save();
+      render();
+    }
+  });
+
+  $list.addEventListener('blur', e => {
+    if (e.target.dataset.action === 'save-edit') {
+      saveEdit(parseInt(e.target.dataset.index), e.target.value);
+    }
+  }, true);
+
+  // Drag & drop
+  let draggedIndex = null;
+  $list.addEventListener('dragstart', e => {
+    const item = e.target.closest('.todo-item');
+    if (!item) return;
+    draggedIndex = parseInt(item.dataset.index);
+    item.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  $list.addEventListener('dragend', e => {
+    const item = e.target.closest('.todo-item');
+    if (item) item.classList.remove('dragging');
+    draggedIndex = null;
+  });
+  $list.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+  $list.addEventListener('drop', e => {
+    e.preventDefault();
+    const target = e.target.closest('.todo-item');
+    if (!target || draggedIndex === null) return;
+    const toIdx = parseInt(target.dataset.index);
+    if (draggedIndex !== toIdx) moveTodo(draggedIndex, toIdx);
+  });
+
+  // Theme
+  $themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem(THEME_KEY, next);
+  });
+
+  // Keyboard shortcut
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      e.preventDefault();
+      $input.focus();
+    }
+  });
+
+  // --- Init ---
+  loadTheme();
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
